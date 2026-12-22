@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Служебная консоль · Теплица</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/png" sizes="192x192" href="../icons/icon-192.png">
+  <link rel="stylesheet" href="../css/main.css?v=32">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* Служебная консоль: экран входа и две секции — подключение к серверу
+       и аккаунты панели. Стили опираются на переменные темы из main.css. */
+    .console { max-width: 960px; margin: 0 auto; padding: 0 18px 40px; }
+    .console-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 22px 0 16px; }
+    .console-brand { display: flex; align-items: center; gap: 12px; }
+    .console-brand img { width: 44px; height: 44px; border-radius: 13px; box-shadow: var(--shadow); }
+    .console-brand h1 { margin: 0; font-size: 19px; }
+    .console-brand p { margin: 2px 0 0; font-size: 13px; color: var(--text-dim); }
+    .console-actions { display: flex; align-items: center; gap: 8px; }
+
+    .panel { background: var(--surface-solid); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; margin-bottom: 16px; }
+    .panel-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .panel-head h2 { margin: 0; font-size: 17px; }
+    .panel-icon { font-size: 19px; }
+
+    .status { display: flex; align-items: center; gap: 9px; font-size: 13.5px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--text-dim); }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-dim); flex: none; }
+    .dot.ok { background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+    .dot.bad { background: var(--danger); box-shadow: 0 0 0 4px rgba(217, 86, 79, 0.16); }
+
+    .row-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 12px; }
+    .row-form .field { flex: 1 1 220px; margin: 0; }
+
+    .stats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .stat { padding: 6px 11px; border-radius: 999px; background: var(--accent-soft); font-size: 13px; color: var(--text-dim); }
+    .stat b { color: var(--text); font-size: 14px; }
+
+    .table-wrap { overflow-x: auto; }
+    table.accounts { width: 100%; border-collapse: collapse; font-size: 14px; }
+    table.accounts th, table.accounts td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    table.accounts th { font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); }
+    table.accounts .empty { text-align: center; color: var(--text-dim); }
+    .tag { font-size: 11.5px; padding: 3px 8px; border-radius: 999px; background: var(--accent-soft); }
+    .tag.admin { background: rgba(229, 167, 44, 0.2); color: #b07b12; }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .note { font-size: 13px; color: var(--text-dim); margin: 12px 0 0; }
+
+    .gate { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; z-index: 40; background: rgba(18, 28, 18, 0.42); backdrop-filter: blur(7px); }
+    .gate-card { width: min(420px, 100%); background: var(--surface-solid); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lg); padding: 22px; display: grid; gap: 12px; }
+    .gate-brand { display: flex; align-items: center; gap: 11px; }
+    .gate-brand img { width: 40px; height: 40px; border-radius: 12px; }
+    .gate-brand b { display: block; font-size: 15px; }
+    .gate-brand span { font-size: 12.5px; color: var(--text-dim); }
+    .gate-card h2 { margin: 2px 0 0; font-size: 20px; }
+    .gate-note { font-size: 12.5px; color: var(--text-dim); margin: 0; }
+    .login-error { font-size: 13px; color: var(--danger); background: rgba(217, 86, 79, 0.12); border-radius: var(--radius-sm); padding: 8px 10px; margin: 0; }
+    [hidden] { display: none !important; }
+    @media (max-width: 640px) {
+      .console-brand h1 { font-size: 17px; }
+      .row-form { flex-direction: column; align-items: stretch; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="bg-orbs" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <!-- Вход: консоль открыта только аккаунтам панели -->
+  <div class="gate" id="gate" hidden>
+    <form class="gate-card" id="login-form">
+      <div class="gate-brand">
+        <img src="../icons/icon-192.png" alt="">
+        <div>
+          <b>Умная AI-Теплица</b>
+          <span>служебная консоль</span>
+        </div>
+      </div>
+      <h2>Вход</h2>
+      <p class="note" style="margin:0">Служебный доступ: подключение к серверу и управление аккаунтами.</p>
+      <label class="field">
+        <span>Логин</span>
+        <input type="text" id="login-user" autocomplete="username" required>
+      </label>
+      <label class="field">
+        <span>Пароль</span>
+        <input type="password" id="login-pass" autocomplete="current-password" required>
+      </label>
+      <p class="login-error" id="login-error" hidden></p>
+      <button class="btn btn-primary" type="submit" id="login-submit">Войти</button>
+      <p class="gate-note">Аккаунт создаётся в панели теплицы — <a href="../">открыть панель</a>.</p>
+    </form>
+  </div>
+
+  <div class="console" id="console" hidden>
+
+    <header class="console-head">
+      <div class="console-brand">
+        <img src="../icons/icon-192.png" alt="">
+        <div>
+          <h1>Служебная консоль</h1>
+          <p>Подключение к серверу, аккаунты панели и матчи игры</p>
+        </div>
+      </div>
+      <div class="console-actions">
+        <span class="user-pill" id="who" hidden><span aria-hidden="true">👤</span><span id="who-name">—</span></span>
+        <button class="icon-btn" type="button" id="check-link" title="Проверить связь с сервером">⟳</button>
+        <button class="icon-btn" type="button" id="logout" title="Выйти" hidden>⎋</button>
+        <a class="icon-btn" href="../" title="Вернуться к панели теплицы">←</a>
+      </div>
+    </header>
+
+    <section class="panel">
+      <div class="panel-head"><span class="panel-icon" aria-hidden="true">🖧</span><h2>Подключение к серверу</h2></div>
+      <div class="status">
+        <span class="dot" id="link-dot"></span>
+        <span id="link-text">Связь ещё не проверялась</span>
+      </div>
+      <div class="row-form">
+        <label class="field">
+          <span>Адрес API теплицы</span>
+          <input type="text" id="api-base" placeholder="пусто — тот же хост, что и страница">
+        </label>
+        <button class="btn btn-ghost" type="button" id="save-base">Сохранить адрес</button>
+      </div>
+      <p class="note" id="base-state">Текущий: —</p>
+      <p class="note">Пустое поле — запросы уходят на сервер, который отдал эту страницу. Адрес туннеля лежит в <code>data/tunnel-url.txt</code>.</p>
+    </section>
+
+    <section class="panel" id="users-panel" hidden>
+      <div class="panel-head"><span class="panel-icon" aria-hidden="true">👥</span><h2>Аккаунты</h2></div>
+      <div class="stats">
+        <span class="stat">всего <b id="stat-total">0</b></span>
+        <span class="stat">администраторов <b id="stat-admins">0</b></span>
+        <span class="stat">пользователей <b id="stat-users">0</b></span>
+      </div>
+      <div class="table-wrap">
+        <table class="accounts">
+          <thead>
+            <tr><th>Логин</th><th>Роль</th><th>Создан</th><th>Действия</th></tr>
+          </thead>
+          <tbody id="users-body"></tbody>
+        </table>
+      </div>
+      <form class="row-form" id="user-form">
+        <label class="field"><span>Новый логин</span><input type="text" id="new-user" required></label>
+        <label class="field"><span>Пароль</span><input type="password" id="new-pass" autocomplete="new-password" required></label>
+        <label class="field" style="flex:0 1 170px">
+          <span>Роль</span>
+          <select id="new-role">
+            <option value="user">Пользователь</option>
+            <option value="admin">Администратор</option>
+          </select>
+        </label>
+        <button class="btn btn-primary" type="submit">Создать</button>
+      </form>
+      <p class="note" id="users-message"></p>
+      <p class="note">Пользователи регистрируются сами в панели — здесь аккаунт создают, чтобы выдать роль <b>администратора</b> или восстановить доступ.</p>
+    </section>
+
+    <section class="panel" id="limited-panel" hidden>
+      <div class="panel-head"><span class="panel-icon" aria-hidden="true">🔒</span><h2>Нужны права администратора</h2></div>
+      <p class="note" style="margin:0">Список аккаунтов показан только администратору. Вы вошли как <b id="limited-name">—</b>.</p>
+    </section>
+
+    <footer class="footer">
+      <span>служебная консоль · не для посетителей</span>
+      <span id="clock">—</span>
+    </footer>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script>
+    'use strict';
+
+    const AUTH_KEY = 'greenhouse.secret.auth';
+    const BASE_KEY = 'greenhouse.secret.apiBase';
+    const PANEL_KEY = 'greenhouse.state.v1';
+
+    const $ = (selector) => document.querySelector(selector);
+
+    let token = '';
+    let user = null;
+
+    /* ------------------------------- адрес API ------------------------------ */
+
+    function panelState() {
+      try {
+        return JSON.parse(localStorage.getItem(PANEL_KEY) || '{}') || {};
+      } catch (error) {
+        return {};
+      }
+    }
+
+    function apiBase() {
+      const saved = (localStorage.getItem(BASE_KEY) || '').trim();
+      if (saved) return saved.replace(/\/$/, '');
+      const fromPanel = (panelState().apiBase || '').trim();
+      if (fromPanel) return fromPanel.replace(/\/$/, '');
+      const onHttp = location.protocol === 'http:' || location.protocol === 'https:';
+      return onHttp ? location.origin.replace(/\/$/, '') : '';
+    }
+
+    function showBase() {
+      $('#base-state').textContent = `Текущий адрес: ${apiBase() || 'не задан'}`;
+      $('#api-base').value = localStorage.getItem(BASE_KEY) || '';
+    }
+
+    async function api(path, { method = 'GET', body } = {}) {
+      const base = apiBase();
+      if (!base) throw new Error('Не задан адрес API теплицы');
+      const headers = {};
+      if (body !== undefined) headers['Content-Type'] = 'application/json';
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const response = await fetch(`${base}${path}`, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body)
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+      return data;
+    }
+
+    /* --------------------------------- мелочи ------------------------------- */
+
+    function escapeHtml(text) {
+      return String(text == null ? '' : text).replace(/[&<>"']/g, (char) => (
+        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]
+      ));
+    }
+
+    function toast(message, type = 'info') {
+      const host = $('#toasts');
+      const node = document.createElement('div');
+      node.className = `toast ${type === 'info' ? '' : type}`;
+      node.textContent = message;
+      host.appendChild(node);
+      setTimeout(() => {
+        node.classList.add('out');
+        setTimeout(() => node.remove(), 320);
+      }, 2600);
+    }
+
+    function timeLabel(iso) {
+      if (!iso) return '—';
+      const moment = new Date(iso);
+      return Number.isNaN(moment.getTime())
+        ? String(iso)
+        : moment.toLocaleString('ru-RU', {
+          day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit'
+        });
+    }
+
+    /* ---------------------------------- вход -------------------------------- */
+
+    function loadAuth() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(AUTH_KEY) || '{}');
+        token = typeof saved.token === 'string' ? saved.token : '';
+        user = saved.user || null;
+      } catch (error) {
+        token = '';
+        user = null;
+      }
+    }
+
+    function saveAuth() {
+      if (token) localStorage.setItem(AUTH_KEY, JSON.stringify({ token, user }));
+      else localStorage.removeItem(AUTH_KEY);
+    }
+
+    const isAdmin = () => Boolean(token && user && user.role === 'admin');
+
+    function renderAuth() {
+      const entered = Boolean(token && user);
+      $('#gate').hidden = entered;
+      $('#console').hidden = !entered;
+      $('#who').hidden = !entered;
+      $('#logout').hidden = !entered;
+      $('#who-name').textContent = entered ? user.username : '—';
+      $('#users-panel').hidden = !isAdmin();
+      $('#limited-panel').hidden = !(entered && !isAdmin());
+      $('#limited-name').textContent = user ? user.username : '—';
+    }
+
+    async function checkSession() {
+      if (!token) return;
+      try {
+        const data = await api('/api/auth/me');
+        user = data.user;
+        saveAuth();
+      } catch (error) {
+        token = '';
+        user = null;
+        saveAuth();
+      }
+    }
+
+    async function login(username, password) {
+      const data = await api('/api/auth/login', { method: 'POST', body: { username, password } });
+      token = data.token;
+      user = data.user;
+      saveAuth();
+    }
+
+    async function logout() {
+      try {
+        await api('/api/auth/logout', { method: 'POST' });
+      } catch (error) {
+        /* выход не критичен: локальный токен всё равно удаляем */
+      }
+      token = '';
+      user = null;
+      saveAuth();
+      renderAuth();
+    }
+
+    /* ------------------------------ связь с сервером ------------------------- */
+
+    function setLink(state, text) {
+      const dot = $('#link-dot');
+      dot.classList.toggle('ok', state === 'ok');
+      dot.classList.toggle('bad', state === 'bad');
+      $('#link-text').textContent = text;
+    }
+
+    /* Проверяет доступность сервера: и 200, и 401 значат, что он ответил. */
+    async function checkConnectivity(notify = false) {
+      const base = apiBase();
+      if (!base) {
+        setLink('bad', 'Адрес сервера не задан');
+        return;
+      }
+      setLink('', 'Проверяю связь…');
+      try {
+        const response = await fetch(`${base}/api/auth/me`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        });
+        if (response.status === 401) {
+          setLink('ok', `Сервер отвечает (${base}) — нужен вход`);
+        } else if (response.ok) {
+          setLink('ok', `Сервер отвечает: ${base}`);
+        } else {
+          setLink('bad', `Сервер ответил ошибкой ${response.status}`);
+        }
+        if (notify) toast('Связь проверена');
+      } catch (error) {
+        setLink('bad', `Нет связи с ${base}`);
+        if (notify) toast('Сервер не отвечает', 'warn');
+      }
+    }
+
+    /* --------------------------------- аккаунты ----------------------------- */
+
+    async function loadUsers() {
+      if (!isAdmin()) return;
+      const body = $('#users-body');
+      try {
+        const data = await api('/api/admin/users');
+        const users = data.users || [];
+        const admins = users.filter((item) => item.role === 'admin').length;
+        $('#stat-total').textContent = users.length;
+        $('#stat-admins').textContent = admins;
+        $('#stat-users').textContent = users.length - admins;
+        body.innerHTML = users.length
+          ? users.map((item) => `
+              <tr>
+                <td><b>${escapeHtml(item.username)}</b></td>
+                <td><span class="tag${item.role === 'admin' ? ' admin' : ''}">${item.role === 'admin' ? 'администратор' : 'пользователь'}</span></td>
+                <td>${escapeHtml(timeLabel(item.created_at))}</td>
+                <td class="row-actions">
+                  <button class="btn btn-ghost btn-sm" type="button" data-reset="${item.id}" data-name="${escapeHtml(item.username)}">Сбросить пароль</button>
+                  <button class="btn btn-ghost btn-sm" type="button" data-remove="${item.id}" data-name="${escapeHtml(item.username)}">Удалить</button>
+                </td>
+              </tr>`).join('')
+          : '<tr><td colspan="4" class="empty">Аккаунтов пока нет</td></tr>';
+      } catch (error) {
+        body.innerHTML = `<tr><td colspan="4" class="empty">${escapeHtml(error.message)}</td></tr>`;
+      }
+    }
+
+    /* ------------------------------- обработчики ---------------------------- */
+
+    function initClock() {
+      const node = $('#clock');
+      const update = () => {
+        node.textContent = new Date().toLocaleString('ru-RU', {
+          day: '2-digit', month: 'long', hour: '2-digit', minute: '2-digit', second: '2-digit'
+        });
+      };
+      update();
+      setInterval(update, 1000);
+    }
+
+    function init() {
+      document.documentElement.dataset.theme = panelState().theme === 'light' ? 'light' : 'dark';
+      initClock();
+      showBase();
+      loadAuth();
+      renderAuth();
+
+      $('#save-base').addEventListener('click', () => {
+        localStorage.setItem(BASE_KEY, ($('#api-base').value || '').trim());
+        showBase();
+        toast('Адрес сохранён');
+        checkConnectivity();
+      });
+
+      $('#check-link').addEventListener('click', () => {
+        checkConnectivity(true);
+      });
+
+      $('#login-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const button = $('#login-submit');
+        const error = $('#login-error');
+        button.disabled = true;
+        try {
+          await login($('#login-user').value.trim(), $('#login-pass').value);
+          $('#login-pass').value = '';
+          error.hidden = true;
+          renderAuth();
+          loadUsers();
+            checkConnectivity();
+          toast(`Вход выполнен: ${user.username}`);
+        } catch (failure) {
+          error.textContent = failure.message;
+          error.hidden = false;
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      $('#logout').addEventListener('click', async () => {
+        await logout();
+        toast('Вы вышли из аккаунта');
+      });
+
+      $('#user-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const message = $('#users-message');
+        try {
+          await api('/api/admin/users', {
+            method: 'POST',
+            body: {
+              username: $('#new-user').value.trim(),
+              password: $('#new-pass').value,
+              role: $('#new-role').value
+            }
+          });
+          $('#new-user').value = '';
+          $('#new-pass').value = '';
+          message.textContent = '';
+          toast('Аккаунт создан');
+          loadUsers();
+        } catch (failure) {
+          message.textContent = failure.message;
+        }
+      });
+
+      $('#users-body').addEventListener('click', async (event) => {
+        const message = $('#users-message');
+        const reset = event.target.closest('[data-reset]');
+        const remove = event.target.closest('[data-remove]');
+        try {
+          if (reset) {
+            const password = window.prompt(`Новый пароль для «${reset.dataset.name}» (не короче 6 символов):`);
+            if (!password) return;
+            await api(`/api/admin/users/${reset.dataset.reset}/password`, {
+              method: 'POST', body: { new: password }
+            });
+            message.textContent = `Пароль пользователя «${reset.dataset.name}» обновлён.`;
+            toast('Пароль обновлён');
+          }
+          if (remove) {
+            if (!window.confirm(`Удалить аккаунт «${remove.dataset.name}»?`)) return;
+            await api(`/api/admin/users/${remove.dataset.remove}`, { method: 'DELETE' });
+            message.textContent = `Аккаунт «${remove.dataset.name}» удалён.`;
+            toast('Аккаунт удалён');
+            loadUsers();
+          }
+        } catch (failure) {
+          message.textContent = failure.message;
+        }
+      });
+
+      checkSession().then(() => {
+        renderAuth();
+        loadUsers();
+        checkConnectivity();
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>

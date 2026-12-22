@@ -1,0 +1,7 @@
+# Опциональные зависимости бэкенда теплицы.
+# Требуется Python 3.11 или новее (поддерживаются 3.11–3.13).
+# Сам сервер работает на стандартной библиотеке Python + SQLite.
+# pyserial нужен ТОЛЬКО для связи с реальной Arduino (--serial COMx).
+# psycopg нужен ТОЛЬКО для режима PostgreSQL (--dsn / GREENHOUSE_DSN).
+pyserial>=3.5
+psycopg[binary]>=3.1
