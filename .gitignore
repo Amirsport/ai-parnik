@@ -6,6 +6,7 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
 # база данных
 data/
 *.sqlite3
