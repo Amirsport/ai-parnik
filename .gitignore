@@ -3,14 +3,28 @@
 venv/
 __pycache__/
 *.pyc
-
+.env
+.env.*
+!.env.example
 # база данных
 data/
 *.sqlite3
+*.sql
+data/
+*.sqlite
+*.dump
+*.bak
+# сертификаты
+*.pem
+*.key
+*.p12
+*.pfx
 
 # временные файлы
 *.tmp
 ~$*
+*.log
+logs/
 
 # редакторы
 .vscode/
